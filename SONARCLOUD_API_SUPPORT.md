@@ -28,7 +28,7 @@ This makes the MCP server highly consumable by LLM agents, who can understand va
 ### Issues API
 | Endpoint | HTTP Verb | Doc Expectation | Supported? | Implementation / Notes |
 | --- | --- | --- | --- | --- |
-| `/api/issues/search` | GET | Search issues with filters for project(s), severity, PR, branch, etc. | ✅ | `search_sonar_issues_in_projects` covers paging, project filters, PRs, and severity inputs (`src/mcp_sonarcloud/server.py`). |
+| `/api/issues/search` | GET | Search issues with filters for project(s), severity, PR, branch, etc. | ✅ | `search_sonar_issues_in_projects` covers paging, project filters, PRs, severity, and `issueStatuses` inputs, and defaults to unresolved issues (`OPEN,CONFIRMED`) (`src/mcp_sonarcloud/server.py`). |
 | `/api/issues/add_comment` | POST | Add a textual comment to the specified issue. | ❌ | Not surfaced; would need user-supplied comment text and issue key plus write permissions. |
 | `/api/issues/assign` | POST | Assign or reassign an issue to a user. | ❌ | No tooling yet; keep in mind it requires user identity resolution. |
 | `/api/issues/authors` | GET | List authors for issues of a project. | ✅ | `list_issue_authors` wraps the read-only authors index and enforces org requirement. |

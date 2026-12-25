@@ -22,7 +22,7 @@ This MCP server provides 15 comprehensive tools with detailed parameter document
 - **component_tree**: Traverse the file/directory structure of a project
 
 ### Issues (4 tools)
-- **search_sonar_issues_in_projects**: Search for issues with filtering by pull request, severity (INFO, LOW, MEDIUM, HIGH, BLOCKER), and more
+- **search_sonar_issues_in_projects**: Search for issues with filtering by pull request, severity (INFO, LOW, MEDIUM, HIGH, BLOCKER), and issue status; returns only unresolved issues (OPEN, CONFIRMED) by default
 - **list_issue_authors**: Discover SCM authors who contributed to issues
 - **get_issue_changelog**: Retrieve the change history of an issue
 - **list_issue_tags**: List available tags used on issues
@@ -212,6 +212,26 @@ search_sonar_issues_in_projects(
     ps=100
 )
 ```
+
+Only unresolved issues (`OPEN`, `CONFIRMED`) are returned and counted by default. Use `issueStatuses` to ask for others:
+
+```python
+# Issues that were accepted or marked as false positives
+search_sonar_issues_in_projects(
+    projects=["my-project"],
+    issueStatuses="ACCEPTED,FALSE_POSITIVE"
+)
+
+# Issues in any status, including resolved and closed ones
+search_sonar_issues_in_projects(
+    projects=["my-project"],
+    issueStatuses="ALL"
+)
+```
+
+**Valid `issueStatuses` values** (comma-separated): `OPEN`, `CONFIRMED`, `FALSE_POSITIVE`, `ACCEPTED`, `FIXED`, `DEFERRED`, or `ALL` on its own.
+
+Each returned issue includes its `issueStatus` and its `resolution` (`null` while unresolved).
 
 ### Check Quality Gate Status
 

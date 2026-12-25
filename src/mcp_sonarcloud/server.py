@@ -27,6 +27,17 @@ DEFAULT_TIMEOUT_SEC = 30.0
 _RUNTIME_PATHS: RuntimePaths | None = None
 VALID_HOTSPOT_STATUSES = {"TO_REVIEW", "REVIEWED"}
 VALID_HOTSPOT_RESOLUTIONS = {"FIXED", "SAFE", "ACKNOWLEDGED"}
+VALID_ISSUE_STATUSES = (
+    "OPEN",
+    "CONFIRMED",
+    "FALSE_POSITIVE",
+    "ACCEPTED",
+    "FIXED",
+    "DEFERRED",
+)
+# Unresolved issues; selects the same issues as the API's resolved=false.
+DEFAULT_ISSUE_STATUSES = "OPEN,CONFIRMED"
+ALL_ISSUE_STATUSES = "ALL"
 # Exception types the tools raise for failures the caller can act on: a missing
 # token or organization, a rejected argument, or an unreadable config value
 # (ValueError), an HTTP error status or transport failure from SonarCloud
@@ -236,6 +247,8 @@ class Issue(BaseModel):
     message: str
     line: int | None = None
     status: str
+    resolution: str | None = None
+    issueStatus: str | None = None
     type: str
 
 
@@ -441,6 +454,24 @@ async def component_tree(
     return await make_request("/api/components/tree", params=params)
 
 
+def _issue_statuses_param(issue_statuses: str) -> str | None:
+    """Validate an issue status filter; None means the search is not filtered by status."""
+    statuses = [status.strip() for status in issue_statuses.split(",")]
+    if statuses == [ALL_ISSUE_STATUSES]:
+        return None
+
+    # SonarCloud treats an empty filter as no filter, so an empty value is
+    # rejected here instead of silently returning resolved issues.
+    invalid = [status for status in statuses if status not in VALID_ISSUE_STATUSES]
+    if invalid:
+        raise ValueError(
+            "issueStatuses must be a comma-separated list of: "
+            f"{', '.join(VALID_ISSUE_STATUSES)}; or {ALL_ISSUE_STATUSES} on its own. "
+            f"Got: {issue_statuses!r}"
+        )
+    return ",".join(statuses)
+
+
 @mcp.tool()
 @surface_tool_errors
 async def search_sonar_issues_in_projects(
@@ -467,18 +498,36 @@ async def search_sonar_issues_in_projects(
     ] = None,
     p: Annotated[int, Field(default=1, description="Page number (1-indexed)")] = 1,
     ps: Annotated[int, Field(default=100, description="Page size (max 500)")] = 100,
+    issueStatuses: Annotated[
+        str,
+        Field(
+            default=DEFAULT_ISSUE_STATUSES,
+            description="Comma-separated issue statuses to return. Defaults to unresolved issues only ('OPEN,CONFIRMED'). Valid values: 'OPEN', 'CONFIRMED', 'FALSE_POSITIVE', 'ACCEPTED', 'FIXED', 'DEFERRED', or 'ALL' on its own for issues in any status. Example: 'ACCEPTED,FALSE_POSITIVE'"
+        ),
+    ] = DEFAULT_ISSUE_STATUSES,
 ) -> SearchIssuesResponse:
-    """Search issues across one or more projects with optional PR, severity, and pagination controls.
+    """Search issues across one or more projects with optional PR, severity, status, and pagination controls.
 
     Returns a list of issues matching the filters, with key details like rule, severity, component, and status.
     Use this to find code quality issues, bugs, vulnerabilities, or code smells in your projects.
 
-    Example: search_sonar_issues_in_projects(projects=["my-project"], severities="HIGH,BLOCKER", pullRequestId="123")
+    Only unresolved issues (OPEN, CONFIRMED) are returned and counted in total by default.
+    Set issueStatuses to search other statuses, or to "ALL" to include resolved and closed issues.
+    Each issue has its issueStatus and, once resolved, a resolution (FIXED, REMOVED, WONTFIX, FALSE-POSITIVE).
+
+    Examples:
+    - Unresolved: search_sonar_issues_in_projects(projects=["my-project"], severities="HIGH,BLOCKER", pullRequestId="123")
+    - Dismissed: search_sonar_issues_in_projects(projects=["my-project"], issueStatuses="ACCEPTED,FALSE_POSITIVE")
+    - Any status: search_sonar_issues_in_projects(projects=["my-project"], issueStatuses="ALL")
     """
     params: dict[str, Any] = {
         "p": p,
         "ps": ps,
     }
+
+    statuses = _issue_statuses_param(issueStatuses)
+    if statuses:
+        params["issueStatuses"] = statuses
 
     if projects:
         params["projects"] = ",".join(projects)
@@ -500,6 +549,8 @@ async def search_sonar_issues_in_projects(
             message=i["message"],
             line=i.get("line"),
             status=i["status"],
+            resolution=i.get("resolution"),
+            issueStatus=i.get("issueStatus"),
             type=i["type"],
         )
         for i in result.get("issues", [])
