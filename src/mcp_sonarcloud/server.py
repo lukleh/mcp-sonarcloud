@@ -27,6 +27,7 @@ DEFAULT_TIMEOUT_SEC = 30.0
 _RUNTIME_PATHS: RuntimePaths | None = None
 VALID_HOTSPOT_STATUSES = {"TO_REVIEW", "REVIEWED"}
 VALID_HOTSPOT_RESOLUTIONS = {"FIXED", "SAFE", "ACKNOWLEDGED"}
+# SonarCloud and SonarQube Server each refuse the status that only the other has.
 VALID_ISSUE_STATUSES = (
     "OPEN",
     "CONFIRMED",
@@ -53,13 +54,14 @@ ANTICIPATED_TOOL_ERRORS: tuple[type[Exception], ...] = (
 )
 SAMPLE_CONFIG_TOML = dedent(
     """
-    # Base URL for SonarCloud or a self-hosted SonarQube instance.
+    # Base URL for SonarCloud or a self-hosted SonarQube instance. SONARCLOUD_URL overrides it.
     base_url = "https://sonarcloud.io"
 
     # Optional default organization key used by organization-scoped endpoints.
+    # SONARCLOUD_ORGANIZATION overrides it.
     organization = "your-org-key"
 
-    # HTTP timeout in seconds.
+    # HTTP timeout in seconds. SONARCLOUD_TIMEOUT_SEC overrides it.
     timeout_sec = 30
     """
 ).lstrip()
@@ -156,6 +158,7 @@ def _raise_for_status(response: httpx.Response) -> None:
 
 
 # HTTP Client helper
+# Use endpoints of the public Web API: https://api-docs.sonarsource.com/sonarqube-cloud/default/landing
 async def make_request(
     endpoint: str,
     params: dict[str, Any] | None = None,
@@ -331,6 +334,8 @@ def surface_tool_errors(fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[
 
 
 # MCP Tools
+# Clients learn a tool from its docstring, Field descriptions and response model: say what it
+# returns and which parameters depend on each other, and show a realistic call.
 
 @mcp.tool()
 @surface_tool_errors
@@ -871,6 +876,9 @@ async def get_quality_gate_by_project(
     )
 
 
+# The hotspot endpoints had little public documentation, so the parameters of the
+# hotspot tools come from the source of SonarLint Core, which calls the .protobuf
+# variants of search and show.
 @mcp.tool()
 @surface_tool_errors
 async def search_hotspots(
