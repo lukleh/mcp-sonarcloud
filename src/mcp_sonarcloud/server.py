@@ -516,6 +516,7 @@ async def search_sonar_issues_in_projects(
 
     Only unresolved issues (OPEN, CONFIRMED) are returned and counted in total by default.
     Set issueStatuses to search other statuses, or to "ALL" to include resolved and closed issues.
+    SonarQube Server older than 10.4 ignores this filter and returns issues in any status.
     Each issue has its issueStatus and, once resolved, a resolution (FIXED, REMOVED, WONTFIX, FALSE-POSITIVE).
 
     Examples:

@@ -616,6 +616,8 @@ async def test_search_sonar_issues_in_projects(mock_env, httpx_mock):
         ({"issueStatuses": "IN_SANDBOX"}, {"issueStatuses": "IN_SANDBOX"}),
         # Some clients send null for filters they do not use.
         ({"issueStatuses": None}, {"issueStatuses": "OPEN,CONFIRMED"}),
+        # The MCP SDK reads the string "null" as JSON null, as for the other filters.
+        ({"issueStatuses": "null"}, {"issueStatuses": "OPEN,CONFIRMED"}),
         ({"issueStatuses": "ALL"}, {}),
     ],
 )
@@ -726,6 +728,8 @@ async def test_issue_status_default_is_in_the_tool_schema():
     schema = tool.input_schema["properties"]["issueStatuses"]
     assert schema["default"] == "OPEN,CONFIRMED"
     assert "'ALL'" in schema["description"]
+    # The tool description must not promise a filter that old servers ignore.
+    assert "older than 10.4 ignores this filter" in tool.description
 
 
 @pytest.mark.asyncio
