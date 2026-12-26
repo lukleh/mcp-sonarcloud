@@ -1,8 +1,8 @@
 """Install mcp-sonarcloud from PyPI the way users do, and use it over MCP.
 
 A new release of a dependency can break the published package without a change
-in this repository. The other checks run only when something changes here, and
-they do not use the server over MCP from an installed package.
+in this repository. The other checks have no scheduled run, and they do not use
+the server over MCP from an installed package.
 
 A web server on this machine stands in for SonarCloud.
 """
@@ -78,6 +78,8 @@ def check(command: str, python: str, home: Path, url: str) -> None:
         *("--cache-dir", f"{home}/cache"),
     ]
     env = os.environ | {"SONARCLOUD_TOKEN": TOKEN, "SONARCLOUD_URL": url}
+    # It would replace the organization of the config file.
+    env.pop("SONARCLOUD_ORGANIZATION", None)
     subprocess.run([*run, "--write-sample-config"], env=env, check=True)
     config = tomllib.loads((home / "config" / "config.toml").read_text())
 
@@ -120,7 +122,10 @@ def check(command: str, python: str, home: Path, url: str) -> None:
         stop(server)
         server.wait()
     assert not result.get("isError"), result
-    assert result["structuredContent"]["projects"] == ANSWER["components"], result
+    assert result["structuredContent"] == {
+        "projects": ANSWER["components"],
+        "paging": ANSWER["paging"],
+    }, result
     assert json.loads(result["content"][0]["text"]) == result["structuredContent"]
     assert REQUESTS == [
         (
