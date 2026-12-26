@@ -612,6 +612,10 @@ async def test_search_sonar_issues_in_projects(mock_env, httpx_mock):
             {"issueStatuses": "OPEN,CONFIRMED,FALSE_POSITIVE,ACCEPTED,FIXED,DEFERRED"},
             {"issueStatuses": "OPEN,CONFIRMED,FALSE_POSITIVE,ACCEPTED,FIXED,DEFERRED"},
         ),
+        # SonarQube Server's own status; the server decides whether it knows it.
+        ({"issueStatuses": "IN_SANDBOX"}, {"issueStatuses": "IN_SANDBOX"}),
+        # Some clients send null for filters they do not use.
+        ({"issueStatuses": None}, {"issueStatuses": "OPEN,CONFIRMED"}),
         ({"issueStatuses": "ALL"}, {}),
     ],
 )
@@ -654,6 +658,8 @@ async def test_client_issue_search_returns_resolution_and_issue_status(mock_env,
         ("RESOLVED", "WONTFIX", "ACCEPTED"),
         ("RESOLVED", "FALSE-POSITIVE", "FALSE_POSITIVE"),
         ("CLOSED", "REMOVED", "FIXED"),
+        # "status" is deprecated, so a later API version may leave it out.
+        (None, None, "OPEN"),
     ]
     issues = []
     for status, resolution, issue_status in states:
@@ -662,10 +668,11 @@ async def test_client_issue_search_returns_resolution_and_issue_status(mock_env,
             "rule": "java:S1234",
             "component": "project1:src/Main.java",
             "message": "Test issue",
-            "status": status,
             "issueStatus": issue_status,
             "type": "BUG",
         }
+        if status:
+            issue["status"] = status
         # SonarCloud omits resolution on unresolved issues.
         if resolution:
             issue["resolution"] = resolution
@@ -701,7 +708,7 @@ async def test_client_issue_search_rejects_invalid_statuses(mock_env, httpx_mock
     assert result.content[0].text == (
         "Error executing tool search_sonar_issues_in_projects: "
         "issueStatuses must be a comma-separated list of: OPEN, CONFIRMED, "
-        "FALSE_POSITIVE, ACCEPTED, FIXED, DEFERRED; or ALL on its own. "
+        "FALSE_POSITIVE, ACCEPTED, FIXED, DEFERRED, IN_SANDBOX; or ALL on its own. "
         f"Got: {value!r}"
     )
     assert httpx_mock.get_requests() == []

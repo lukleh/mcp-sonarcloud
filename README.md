@@ -229,7 +229,9 @@ search_sonar_issues_in_projects(
 )
 ```
 
-**Valid `issueStatuses` values** (comma-separated): `OPEN`, `CONFIRMED`, `FALSE_POSITIVE`, `ACCEPTED`, `FIXED`, `DEFERRED`, or `ALL` on its own.
+**Valid `issueStatuses` values** (comma-separated): `OPEN`, `CONFIRMED`, `FALSE_POSITIVE`, `ACCEPTED`, `FIXED`, `DEFERRED`, `IN_SANDBOX`, or `ALL` on its own.
+
+`DEFERRED` exists only on SonarCloud and `IN_SANDBOX` only on SonarQube Server; each refuses the other's. With a self-hosted `base_url`, this filter needs SonarQube Server 10.4 or newer. Older servers ignore it, so the search also returns resolved and closed issues.
 
 Each returned issue includes its `issueStatus` and its `resolution` (`null` while unresolved).
 

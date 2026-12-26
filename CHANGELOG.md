@@ -10,9 +10,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `search_sonar_issues_in_projects` accepts `issueStatuses`, a comma-separated
-  list of `OPEN`, `CONFIRMED`, `FALSE_POSITIVE`, `ACCEPTED`, `FIXED` and
-  `DEFERRED`, or `ALL` on its own for every status. Other values are rejected
-  before a request is sent.
+  list of `OPEN`, `CONFIRMED`, `FALSE_POSITIVE`, `ACCEPTED`, `FIXED`,
+  `DEFERRED` (SonarCloud only) and `IN_SANDBOX` (SonarQube Server only), or `ALL`
+  on its own for every status. Other values are rejected before a request is
+  sent. SonarQube Server older than 10.4 ignores this filter.
 - Issues returned by `search_sonar_issues_in_projects` include `issueStatus`
   and `resolution`, so a fixed issue can be told from an accepted one or a
   false positive.
