@@ -333,6 +333,8 @@ def surface_tool_errors(fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[
 
 
 # MCP Tools
+# Clients see only the docstring and the Field descriptions: say what the tool returns and
+# which parameters depend on each other, and show a realistic call.
 
 @mcp.tool()
 @surface_tool_errors

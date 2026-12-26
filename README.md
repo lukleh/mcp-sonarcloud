@@ -3,8 +3,17 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
-An MCP (Model Context Protocol) server for SonarCloud and self-hosted SonarQube: projects, issues,
-quality gates and security hotspots.
+Lets an AI assistant such as Claude Code or Codex work with the results of SonarCloud or a self-hosted
+SonarQube, for example while it fixes the findings on your pull request. It is an MCP (Model Context
+Protocol) server.
+
+Ask, for example:
+
+- "What issues does SonarCloud report on pull request 123, and how do I fix them?"
+- "Why does the quality gate of `my-project` fail?"
+- "Which security hotspots still need a review?"
+
+It covers projects and their files, issues with their history, quality gates, and security hotspots.
 
 Everything is read-only except `change_hotspot_status`, which marks a security hotspot as reviewed
 or to review. Other changes, such as editing issues or quality gates, are left out on purpose, so
@@ -13,7 +22,7 @@ that an agent cannot make them unreviewed.
 ## Quick start
 
 You need [uv](https://github.com/astral-sh/uv) and a SonarCloud token (avatar → **My Account** →
-**Security**).
+**Security**). SonarCloud shows a new token only once.
 
 1. Write a sample config to `~/.config/lukleh/mcp-sonarcloud/config.toml`:
 
@@ -41,8 +50,10 @@ mcp-sonarcloud@latest --help` lists the command-line options.
 
 ## Self-hosted SonarQube
 
-Set `base_url` to your server. The issue status filter needs SonarQube Server 10.4 or newer. Older
-servers ignore it, so issue searches also return resolved and closed issues.
+Set `base_url` to your server and use a token from that server, because the token is sent there.
+
+The issue status filter needs SonarQube Server 10.4 or newer. Older servers ignore it, so issue
+searches also return resolved and closed issues.
 
 ## Development
 
@@ -51,7 +62,7 @@ uv sync --extra dev
 uv run pytest -q
 ```
 
-Releases are described in [RELEASING.md](RELEASING.md).
+Releases are described in [RELEASING.md](https://github.com/lukleh/mcp-sonarcloud/blob/main/RELEASING.md).
 
 ## License
 
