@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from mcp.client import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 
@@ -561,7 +562,8 @@ async def test_search_sonar_issues_in_projects(mock_env, httpx_mock):
         url=(
             "https://sonarcloud.io/api/issues/search?p=1&ps=50"
             "&projects=project1,project2&pullRequest=123"
-            "&impactSeverities=HIGH,BLOCKER&organization=test-org"
+            "&impactSeverities=HIGH,BLOCKER&issueStatuses=OPEN,CONFIRMED"
+            "&organization=test-org"
         ),
         json={
             "issues": [
@@ -592,8 +594,142 @@ async def test_search_sonar_issues_in_projects(mock_env, httpx_mock):
     assert len(result.issues) == 1
     assert result.issues[0].key == "AY123"
     assert result.issues[0].severity == "HIGH"
+    assert result.issues[0].issueStatus is None
+    assert result.issues[0].resolution is None
     assert result.total == 1
     assert result.paging.total == 1
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_filter"),
+    [
+        ({}, {"issueStatuses": "OPEN,CONFIRMED"}),
+        (
+            {"issueStatuses": "ACCEPTED, FALSE_POSITIVE"},
+            {"issueStatuses": "ACCEPTED,FALSE_POSITIVE"},
+        ),
+        (
+            {"issueStatuses": "OPEN,CONFIRMED,FALSE_POSITIVE,ACCEPTED,FIXED,DEFERRED"},
+            {"issueStatuses": "OPEN,CONFIRMED,FALSE_POSITIVE,ACCEPTED,FIXED,DEFERRED"},
+        ),
+        # SonarQube Server's own status; the server decides whether it knows it.
+        ({"issueStatuses": "IN_SANDBOX"}, {"issueStatuses": "IN_SANDBOX"}),
+        # Some clients send null for filters they do not use.
+        ({"issueStatuses": None}, {"issueStatuses": "OPEN,CONFIRMED"}),
+        # The MCP SDK reads the string "null" as JSON null, as for the other filters.
+        ({"issueStatuses": "null"}, {"issueStatuses": "OPEN,CONFIRMED"}),
+        ({"issueStatuses": "ALL"}, {}),
+    ],
+)
+@pytest.mark.asyncio
+async def test_client_issue_search_sends_status_filter(
+    mock_env, httpx_mock, arguments, expected_filter
+):
+    """A tool call sends exactly the requested status filter, unresolved by default."""
+    from mcp_sonarcloud.server import mcp
+
+    httpx_mock.add_response(json={"issues": [], "total": 0})
+
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "search_sonar_issues_in_projects", {"projects": ["project1"], **arguments}
+        )
+
+    assert not result.is_error
+    request = httpx_mock.get_request()
+    assert request.method == "GET"
+    assert request.url.path == "/api/issues/search"
+    assert sorted(request.url.params.multi_items()) == sorted(
+        {
+            "p": "1",
+            "ps": "100",
+            "projects": "project1",
+            "organization": "test-org",
+            **expected_filter,
+        }.items()
+    )
+
+
+@pytest.mark.asyncio
+async def test_client_issue_search_returns_resolution_and_issue_status(mock_env, httpx_mock):
+    """Callers can tell open, accepted, and fixed issues apart."""
+    from mcp_sonarcloud.server import mcp
+
+    states = [
+        ("OPEN", None, "OPEN"),
+        ("RESOLVED", "WONTFIX", "ACCEPTED"),
+        ("RESOLVED", "FALSE-POSITIVE", "FALSE_POSITIVE"),
+        ("CLOSED", "REMOVED", "FIXED"),
+        # "status" is deprecated, so a later API version may leave it out.
+        (None, None, "OPEN"),
+    ]
+    issues = []
+    for status, resolution, issue_status in states:
+        issue = {
+            "key": issue_status,
+            "rule": "java:S1234",
+            "component": "project1:src/Main.java",
+            "message": "Test issue",
+            "issueStatus": issue_status,
+            "type": "BUG",
+        }
+        if status:
+            issue["status"] = status
+        # SonarCloud omits resolution on unresolved issues.
+        if resolution:
+            issue["resolution"] = resolution
+        issues.append(issue)
+    httpx_mock.add_response(json={"issues": issues, "total": len(issues)})
+
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "search_sonar_issues_in_projects",
+            {"projects": ["project1"], "issueStatuses": "ALL"},
+        )
+
+    assert [
+        (i["status"], i["resolution"], i["issueStatus"])
+        for i in result.structured_content["issues"]
+    ] == states
+
+
+@pytest.mark.parametrize(
+    "value", ["", " ", "OPEN,", "open", "RESOLVED", "OPEN,BOGUS", "ALL,OPEN"]
+)
+@pytest.mark.asyncio
+async def test_client_issue_search_rejects_invalid_statuses(mock_env, httpx_mock, value):
+    """A bad status filter is reported with the valid values and sends no request."""
+    from mcp_sonarcloud.server import mcp
+
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "search_sonar_issues_in_projects", {"issueStatuses": value}
+        )
+
+    assert result.is_error
+    assert result.content[0].text == (
+        "Error executing tool search_sonar_issues_in_projects: "
+        "issueStatuses must be a comma-separated list of: OPEN, CONFIRMED, "
+        "FALSE_POSITIVE, ACCEPTED, FIXED, DEFERRED, IN_SANDBOX; or ALL on its own. "
+        f"Got: {value!r}"
+    )
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_issue_status_default_is_in_the_tool_schema():
+    """Clients can see the default filter and how to widen it."""
+    from mcp_sonarcloud.server import mcp
+
+    async with Client(mcp) as client:
+        tools = (await client.list_tools()).tools
+
+    tool = next(t for t in tools if t.name == "search_sonar_issues_in_projects")
+    schema = tool.input_schema["properties"]["issueStatuses"]
+    assert schema["default"] == "OPEN,CONFIRMED"
+    assert "'ALL'" in schema["description"]
+    # The tool description must not promise a filter that old servers ignore.
+    assert "older than 10.4 ignores this filter" in tool.description
 
 
 @pytest.mark.asyncio
