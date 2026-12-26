@@ -78,3 +78,4 @@ git push origin vX.Y.Z
 - Keep token handling environment-based; do not add `SONARCLOUD_TOKEN` to committed config files
 - If tool parameters or structured response models change, keep `README.md`, `DEVELOPMENT.md`, and `SONARCLOUD_API_SUPPORT.md` aligned with the release
 - The publish workflow validates that the Git tag matches `pyproject.toml`
+- `.github/workflows/published-package.yml` installs the published package from PyPI every week, with the newest dependencies it allows, and uses it over MCP
