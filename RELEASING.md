@@ -14,7 +14,7 @@ workflow (trusted publisher), so there is no token to store.
    uv run --extra dev pytest -q
    ```
 
-4. Commit on `main`, then tag and push. The workflow fails if the tag and `pyproject.toml` differ.
+4. Commit on `main`, then tag and push.
 
    ```bash
    git tag vX.Y.Z
@@ -23,6 +23,3 @@ workflow (trusted publisher), so there is no token to store.
    ```
 
 5. Approve the `pypi` deployment in GitHub Actions. The last job waits for it.
-
-`.github/workflows/published-package.yml` checks the published package every week with the newest
-dependencies it allows.

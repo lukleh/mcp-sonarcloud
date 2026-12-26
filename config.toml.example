@@ -1,8 +1,9 @@
-# Base URL for SonarCloud or a self-hosted SonarQube instance.
+# Base URL for SonarCloud or a self-hosted SonarQube instance. SONARCLOUD_URL overrides it.
 base_url = "https://sonarcloud.io"
 
 # Optional default organization key used by organization-scoped endpoints.
+# SONARCLOUD_ORGANIZATION overrides it.
 organization = "your-org-key"
 
-# HTTP timeout in seconds.
+# HTTP timeout in seconds. SONARCLOUD_TIMEOUT_SEC overrides it.
 timeout_sec = 30
