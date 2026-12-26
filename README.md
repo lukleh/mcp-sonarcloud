@@ -51,8 +51,9 @@ mcp-sonarcloud@latest --help` lists the command-line options.
 ## Self-hosted SonarQube
 
 Set `base_url` to your server and use a token from that server, because the token is sent there.
-Delete the `organization` line, because SonarQube Server has no organizations. The tools for issue
-authors and for quality gate definitions need one, so they do not work there.
+Delete the `organization` line, because SonarQube Server has no organizations. The tool for issue
+authors needs one, and so do all quality gate tools except the status check, so these do not work
+there.
 
 The issue status filter needs SonarQube Server 10.4 or newer. Older servers ignore it, so issue
 searches also return resolved and closed issues.

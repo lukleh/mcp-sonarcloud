@@ -158,6 +158,7 @@ def _raise_for_status(response: httpx.Response) -> None:
 
 
 # HTTP Client helper
+# Use endpoints of the public Web API: https://api-docs.sonarsource.com/sonarqube-cloud/default/landing
 async def make_request(
     endpoint: str,
     params: dict[str, Any] | None = None,
@@ -333,8 +334,8 @@ def surface_tool_errors(fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[
 
 
 # MCP Tools
-# Clients see only the docstring and the Field descriptions: say what the tool returns and
-# which parameters depend on each other, and show a realistic call.
+# Clients learn a tool from its docstring, Field descriptions and response model: say what it
+# returns and which parameters depend on each other, and show a realistic call.
 
 @mcp.tool()
 @surface_tool_errors
